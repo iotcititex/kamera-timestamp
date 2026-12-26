@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kamera Timestamp</title>
+<meta name="claude:search" content="Aplikasi kamera timestamp ringan untuk Android dan iPhone. Tombol rana membuka kamera bawaan HP, lalu tanggal, jam, nama operator, catatan, koordinat GPS dengan peta mini bertitik lokasi, dan sampai dua logo ditempelkan ke foto. Nama operator, format tanggal, dan catatan buatan sendiri tersimpan dan bisa diganti dengan satu ketukan. Tampilannya seperti aplikasi kamera dengan jendela bidik gelap dan tombol rana merah; mirip timestamp camera atau GPS map camera.">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timestamp">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#121212;--mut:#5e5e5e;--line:#e2e2e2;--panel:#f3f3f3;--acc:#f0381a;--vf:#0b0b0b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f0f10;--ink:#f2f2f2;--mut:#a8a8a8;--line:#2c2c2f;--panel:#1b1b1d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f0f10;--ink:#f2f2f2;--mut:#a8a8a8;--line:#2c2c2f;--panel:#1b1b1d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+header p{margin:0}
+.app{font-size:14px;font-weight:600;color:var(--mut)}
+.big{font-size:clamp(34px,9vw,48px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.day{font-size:15px;color:var(--mut)}
+.tools{display:flex;align-items:center;gap:8px;flex:none}
+.icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;padding:0}
+.icon svg{width:22px;height:22px}
+
+.vf{position:relative;background:var(--vf);overflow:hidden}
+.vf canvas,.vf img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain;-webkit-touch-callout:default}
+.tag{position:absolute;left:16px;top:16px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px}
+.close{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;padding:0}
+.close svg{width:20px;height:20px}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;font-weight:600}
+.toast{position:fixed;z-index:20;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);max-width:calc(100% - 120px);background:#fff;color:#111;font-size:14px;font-weight:600;padding:8px 14px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35);text-align:center}
+
+footer{padding:8px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.ops{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:560px;margin:0 auto 4px;padding:2px}
+.ops::-webkit-scrollbar{display:none}
+.lbl{flex:none;font-size:13px;font-weight:600;color:var(--mut)}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:15px;font-weight:600;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{color:var(--acc);font-weight:800}
+.row{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;min-height:34px;margin-bottom:2px}
+.hint{margin:0;text-align:center;font-size:14px;color:var(--mut)}
+.pill{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600}
+.pill.big{min-height:44px;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;max-width:520px;margin:0 auto}
+.side{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px;min-height:58px;border:0;background:none;font-size:13px;font-weight:600;border-radius:14px;padding:6px}
+.side svg{width:28px;height:28px}
+.side:disabled{opacity:.35;cursor:default}
+#save:not(:disabled){color:var(--acc)}
+.shutter{width:84px;height:84px;border-radius:50%;border:5px solid var(--ink);background:var(--bg);padding:5px;display:grid}
+.shutter span{display:block;border-radius:50%;background:var(--acc);transition:transform .12s}
+.shutter:active span{transform:scale(.9)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheetin{background:var(--bg);width:100%;max-width:560px;max-height:88%;overflow:auto;border-radius:20px 20px 0 0;padding:0 18px max(22px,env(safe-area-inset-bottom))}
+.sh{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);padding:14px 0 10px}
+h2{margin:0;font-size:24px;font-weight:800;line-height:1.05}
+.done{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--acc);color:#fff;font-weight:700}
+fieldset{border:0;margin:0;padding:12px 0 14px;border-top:1px solid var(--line)}
+legend{float:left;width:100%;padding:0;margin-bottom:8px;font-weight:700}
+.chips,.opl{clear:both;display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+.chips input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips input:focus-visible+span,.sw input:focus-visible+i{outline:3px solid var(--acc);outline-offset:2px}
+.opl{margin-bottom:10px}
+.opc{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:999px}
+.opc button{border:0;background:none;min-height:44px}
+.opn{padding:0 4px 0 14px;font-size:15px}
+.opx{width:40px;font-size:20px;line-height:1;color:var(--mut)}
+.opc.on{background:var(--ink);border-color:var(--ink)}
+.opc.on button{color:var(--bg)}
+.addrow{clear:both;display:flex;gap:8px}
+.addrow input{flex:1;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.addrow .pill{min-height:44px}
+.addrow.end{justify-content:flex-end;margin-top:8px}
+.opn{max-width:min(260px,60vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toks{clear:both;display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tok{min-height:44px;padding:0 12px;border-radius:10px;border:1px dashed var(--mut);background:none;font-size:14px;font-weight:600}
+.tok code{margin-left:4px;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mut)}
+.sw{clear:both;position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{flex:none;position:relative;width:52px;height:32px;border-radius:999px;background:var(--line);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{transform:translateX(20px)}
+textarea{clear:both;display:block;width:100%;min-height:76px;resize:vertical;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.note{clear:both;margin:6px 0 0;font-size:14px;color:var(--mut)}
+.logo{clear:both;padding:4px 0 14px;margin-bottom:12px;border-bottom:1px dashed var(--line)}
+.lhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.lhead b{flex:1}
+.lthumb{width:56px;height:56px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:repeating-conic-gradient(#cfcfcf 0 25%,#f4f4f4 0 50%) 0 0/14px 14px}
+.lrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.pos9{flex:none;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px;padding:3px;border:2px solid var(--ink);border-radius:10px}
+.pos9 button{border:0;border-radius:6px;background:var(--panel);display:grid;place-items:center;padding:0}
+.pos9 button::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--mut);opacity:.5}
+.pos9 button[aria-pressed=true]{background:var(--acc)}
+.pos9 button[aria-pressed=true]::after{background:#fff;opacity:1}
+.lsize{flex:1;min-width:150px;display:grid;gap:4px;font-weight:600;font-size:15px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="app">Kamera Timestamp</p>
+    <p id="clk" class="big">00:00:00</p>
+    <p id="day" class="day">&nbsp;</p>
+  </div>
+  <div class="tools">
+    <claude-share></claude-share>
+    <button id="openSet" class="icon" aria-label="Pengaturan stempel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="vf" class="vf">
+  <canvas id="live" aria-label="Contoh foto dengan stempel waktu"></canvas>
+  <img id="shot" alt="Foto dengan stempel waktu" hidden>
+  <span id="tag" class="tag">Contoh · ambil foto untuk mulai</span>
+  <button id="discard" class="close" aria-label="Buang foto ini" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="busy" class="busy" hidden><span id="busyTxt">Memproses foto…</span></div>
+</main>
+
+<footer>
+  <div id="opRow" class="ops" role="group" aria-label="Operator aktif"></div>
+  <div class="row">
+    <p id="hint" class="hint">Tekan tombol merah untuk membuka kamera HP.</p>
+    <button id="share" class="pill" hidden>Bagikan</button>
+  </div>
+  <div class="bar">
+    <button id="galBtn" class="side" aria-label="Pilih foto dari galeri">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M3.5 17l5-5 4 4 2.5-2.5 5.5 5"/></svg>
+      <span>Galeri</span>
+    </button>
+    <button id="camBtn" class="shutter" aria-label="Ambil foto dengan kamera"><span></span></button>
+    <button id="save" class="side" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M4 19.5h16"/></svg>
+      <span>Simpan</span>
+    </button>
+  </div>
+  <input id="cam" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+  <input id="gal" class="vh" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+</footer>
+
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="setT" hidden>
+  <div class="sheetin">
+    <div class="sh"><h2 id="setT">Pengaturan stempel</h2><button id="closeSet" class="done">Selesai</button></div>
+
+    <fieldset>
+      <legend>Operator</legend>
+      <div id="opList" class="opl"></div>
+      <p id="opEmpty" class="note">Belum ada nama. Tambahkan sekali, berikutnya tinggal ketuk.</p>
+      <form id="opForm" class="addrow" autocomplete="off">
+        <input id="opName" type="text" maxlength="40" placeholder="Nama operator" aria-label="Nama operator baru" enterkeyhint="done">
+        <button id="opAdd" class="pill" type="submit">Tambah</button>
+      </form>
+      <p class="note">Nama tersimpan otomatis. Ketuk nama untuk memilih, ketuk lagi untuk melepas, × untuk menghapus.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Posisi stempel</legend>
+      <div class="chips">
+        <label><input type="radio" name="pos" id="pos-tl" value="tl"><span>Kiri atas</span></label>
+        <label><input type="radio" name="pos" id="pos-tr" value="tr"><span>Kanan atas</span></label>
+        <label><input type="radio" name="pos" id="pos-bl" value="bl"><span>Kiri bawah</span></label>
+        <label><input type="radio" name="pos" id="pos-bc" value="bc"><span>Tengah bawah</span></label>
+        <label><input type="radio" name="pos" id="pos-br" value="br"><span>Kanan bawah</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Ukuran teks</legend>
+      <div class="chips">
+        <label><input type="radio" name="size" id="size-s" value="s"><span>Kecil</span></label>
+        <label><input type="radio" name="size" id="size-m" value="m"><span>Sedang</span></label>
+        <label><input type="radio" name="size" id="size-l" value="l"><span>Besar</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Gaya</legend>
+      <div class="chips">
+        <label><input type="radio" name="style" id="style-shadow" value="shadow"><span>Putih berbayang</span></label>
+        <label><input type="radio" name="style" id="style-box" value="box"><span>Kotak gelap</span></label>
+        <label><input type="radio" name="style" id="style-yellow" value="yellow"><span>Kuning</span></label>
+        <label><input type="radio" name="style" id="style-retro" value="retro"><span>Retro oranye</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Format tanggal</legend>
+      <div id="dfList" class="opl"></div>
+      <form id="dfForm" class="addrow" autocomplete="off">
+        <input id="dfIn" type="text" maxlength="40" placeholder="Contoh: dddd, dd-mm-yyyy" aria-label="Format tanggal baru" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        <button class="pill" type="submit">Tambah</button>
+      </form>
+      <p id="dfPrev" class="note">Ketik format atau ketuk kode di bawah.</p>
+      <div id="dfToks" class="toks" role="group" aria-label="Sisipkan kode tanggal">
+        <button type="button" class="tok" data-t="dddd">Nama hari <code>dddd</code></button>
+        <button type="button" class="tok" data-t="ddd">Hari singkat <code>ddd</code></button>
+        <button type="button" class="tok" data-t="dd">Tanggal <code>dd</code></button>
+        <button type="button" class="tok" data-t="mm">Bulan <code>mm</code></button>
+        <button type="button" class="tok" data-t="mmmm">Nama bulan <code>mmmm</code></button>
+        <button type="button" class="tok" data-t="mmm">Bulan singkat <code>mmm</code></button>
+        <button type="button" class="tok" data-t="yyyy">Tahun <code>yyyy</code></button>
+        <button type="button" class="tok" data-t="yy">Tahun 2 digit <code>yy</code></button>
+      </div>
+      <p class="note">Format tersimpan otomatis. Ketuk untuk memakai, × untuk menghapus. Teks biasa tulis di antara tanda kutip, misalnya "Tgl." dd/mm/yyyy.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jam</legend>
+      <label class="sw"><span>Format 24 jam</span><input type="checkbox" id="h24"><i></i></label>
+      <label class="sw"><span>Tampilkan detik</span><input type="checkbox" id="sec"><i></i></label>
+      <label class="sw"><span>Tampilkan zona waktu (WIB/WITA/WIT)</span><input type="checkbox" id="tz"><i></i></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Catatan di foto</legend>
+      <div id="noteList" class="opl"></div>
+      <p id="noteEmpty" class="note">Belum ada catatan tersimpan.</p>
+      <form id="noteForm" autocomplete="off">
+        <textarea id="noteIn" maxlength="160" placeholder="Contoh: Proyek Gudang A – Tahap 2" aria-label="Catatan baru"></textarea>
+        <div class="addrow end"><button class="pill" type="submit">Tambah catatan</button></div>
+      </form>
+      <p class="note">Maksimal 3 baris, cocok untuk nama proyek atau lokasi kerja. Tersimpan otomatis. Ketuk untuk memakai, ketuk lagi untuk melepas, × untuk menghapus.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Lokasi</legend>
+      <label class="sw"><span>Tambahkan koordinat GPS</span><input type="checkbox" id="gps"><i></i></label>
+      <p id="gpsStat" class="note">Mati</p>
+      <label class="sw"><span>Tampilkan peta dengan titik lokasi</span><input type="checkbox" id="map"><i></i></label>
+      <p id="mapStat" class="note">Butuh internet. Peta dari OpenStreetMap.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Logo (maks. 2)</legend>
+      <div id="logoUi"></div>
+      <p class="note">Pilih kotak posisi untuk menaruh logo, geser untuk mengatur ukurannya. PNG berlatar transparan hasilnya paling rapi.</p>
+      <input id="logoFile" class="vh" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+    </fieldset>
+
+    <fieldset id="instF" hidden>
+      <legend>Pasang di layar utama</legend>
+      <p id="instTxt" class="note"></p>
+      <p><button id="inst" class="pill" hidden>Instal aplikasi</button></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Privasi</legend>
+      <p class="note">Foto, nama operator, dan logo hanya disimpan di HP ini. Saat peta aktif, potongan peta di sekitar lokasi Anda diambil dari OpenStreetMap.</p>
+    </fieldset>
+  </div>
+</div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const KEY = 'tscam.v1', LKEY = 'tscam.logos';
+  const DF0 = ['dddd, d mmmm yyyy', 'd mmm yyyy', 'dd/mm/yyyy', 'yyyy-mm-dd'];
+  const DEF = { pos: 'br', size: 'm', style: 'shadow', df: DF0[0], dfs: DF0.slice(), h24: true, sec: true, tz: true, note: '', notes: [], gps: false, map: false, ops: [], op: '' };
+  const S = { ...DEF };
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  Object.assign(S, st);
+  if (!Array.isArray(S.ops)) S.ops = [];
+  S.ops = S.ops.filter(n => typeof n === 'string' && n.trim());
+  if (!S.ops.includes(S.op)) S.op = '';
+  // format tanggal: versi lama menyimpan pilihan di "date"
+  if (!st.df && st.date) S.df = { long: DF0[0], med: DF0[1], num: DF0[2], iso: DF0[3] }[st.date] || DF0[0];
+  delete S.date;
+  S.dfs = (Array.isArray(S.dfs) ? S.dfs : []).filter(p => typeof p === 'string' && p.trim());
+  if (!S.dfs.length) S.dfs = DF0.slice();
+  if (typeof S.df !== 'string' || !S.df.trim()) S.df = S.dfs[0];
+  if (!S.dfs.includes(S.df)) S.dfs.unshift(S.df);
+  // catatan: versi lama hanya punya satu catatan aktif, masukkan ke daftar
+  function normNote(v) { return String(v).split('\n').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 3).join('\n').slice(0, 160); }
+  S.notes = (Array.isArray(S.notes) ? S.notes : []).filter(n => typeof n === 'string').map(normNote).filter(Boolean);
+  S.note = normNote(typeof S.note === 'string' ? S.note : '');
+  if (S.note && !S.notes.includes(S.note)) S.notes.push(S.note);
+  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  const POS9 = [['tl', 'kiri atas'], ['tc', 'tengah atas'], ['tr', 'kanan atas'], ['ml', 'kiri tengah'], ['mc', 'tengah'], ['mr', 'kanan tengah'], ['bl', 'kiri bawah'], ['bc', 'tengah bawah'], ['br', 'kanan bawah']];
+  let logos = [];
+  try {
+    logos = (JSON.parse(localStorage.getItem(LKEY) || '[]') || [])
+      .filter(l => l && typeof l.src === 'string' && l.src.startsWith('data:image/'))
+      .slice(0, 2)
+      .map(l => ({ src: l.src, pos: POS9.some(p => p[0] === l.pos) ? l.pos : 'tr', size: Math.min(45, Math.max(6, +l.size || 20)) }));
+  } catch (e) {}
+
+  const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let dl = null;
+
+  const canShareFiles = !inClaude && !!navigator.canShare && (() => {
+    try { return navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; }
+  })();
+
+  /* ---------- format waktu ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const fmtLong = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const TOK = /"[^"]*"?|dddd|ddd|dd|d|mmmm|mmm|mm|m|yyyy|yy/gi;
+  function fmtDate(d, p) {
+    return p.replace(TOK, t => {
+      if (t[0] === '"') return t.replace(/"/g, '');
+      switch (t.toLowerCase()) {
+        case 'dddd': return HARI[d.getDay()];
+        case 'ddd': return HARI[d.getDay()].slice(0, 3);
+        case 'dd': return pad(d.getDate());
+        case 'd': return String(d.getDate());
+        case 'mmmm': return BULAN[d.getMonth()];
+        case 'mmm': return BULAN[d.getMonth()].slice(0, 3);
+        case 'mm': return pad(d.getMonth() + 1);
+        case 'm': return String(d.getMonth() + 1);
+        case 'yyyy': return String(d.getFullYear());
+        default: return String(d.getFullYear()).slice(-2);
+      }
+    });
+  }
+  const hasTok = p => /[dmy]/i.test(p.replace(/"[^"]*"?/g, ''));
+  function tzName(d) {
+    const o = -d.getTimezoneOffset();
+    const known = { 420: 'WIB', 480: 'WITA', 540: 'WIT' };
+    if (known[o]) return known[o];
+    const a = Math.abs(o);
+    return 'GMT' + (o < 0 ? '-' : '+') + pad(Math.floor(a / 60)) + ':' + pad(a % 60);
+  }
+  function timeStr(d) {
+    let h = d.getHours(), suf = '';
+    if (!S.h24) { suf = h < 12 ? ' AM' : ' PM'; h = h % 12 || 12; }
+    return (S.h24 ? pad(h) : h) + ':' + pad(d.getMinutes()) + (S.sec ? ':' + pad(d.getSeconds()) : '') + suf;
+  }
+  const dateStr = d => fmtDate(d, S.df);
+  const fname = d => 'TS_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.jpg';
+
+  /* ---------- peta (OpenStreetMap) ---------- */
+  const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'; // ganti di sini bila memakai penyedia peta lain
+  const MAP_Z = 17, MAP_PX = 384;
+  const mapCache = new Map();
+  function loadTile(url) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      const to = setTimeout(() => { im.src = ''; rej(new Error('timeout')); }, 8000);
+      im.onload = () => { clearTimeout(to); res(im); };
+      im.onerror = () => { clearTimeout(to); rej(new Error('tile')); };
+      im.src = url;
+    });
+  }
+  async function buildMap(lat, lon) {
+    const n = 2 ** MAP_Z, r = lat * Math.PI / 180;
+    const px = (lon + 180) / 360 * n * 256;
+    const py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256;
+    const x0 = px - MAP_PX / 2, y0 = py - MAP_PX / 2;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = MAP_PX;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#e5e3df'; c.fillRect(0, 0, MAP_PX, MAP_PX);
+    const jobs = [];
+    for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + MAP_PX - 1) / 256); tx++)
+      for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + MAP_PX - 1) / 256); ty++) {
+        if (ty < 0 || ty >= n) continue;
+        const url = TILE_URL.replace('{z}', MAP_Z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty);
+        jobs.push(loadTile(url).then(im => c.drawImage(im, tx * 256 - x0, ty * 256 - y0)));
+      }
+    const done = await Promise.allSettled(jobs);
+    return done.some(d => d.status === 'fulfilled') ? cv : null;
+  }
+  function getMap(lat, lon) {
+    const key = lat.toFixed(6) + ',' + lon.toFixed(6);
+    if (!mapCache.has(key)) {
+      const p = buildMap(lat, lon).catch(() => null);
+      p.then(cv => { if (!cv) setTimeout(() => mapCache.delete(key), 60000); });
+      mapCache.set(key, p);
+    }
+    return mapCache.get(key);
+  }
+
+  /* ---------- stempel ---------- */
+  const FONT = '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace';
+  const STY = {
+    shadow: { c: '#ffffff', sh: 'rgba(0,0,0,.8)' },
+    box: { c: '#ffffff', box: 'rgba(0,0,0,.55)' },
+    yellow: { c: '#ffd60a', sh: 'rgba(0,0,0,.85)' },
+    retro: { c: '#ff8a1f', sh: 'rgba(255,100,0,.85)', mono: true, glow: true }
+  };
+
+  function stampLines(t, gps) {
+    const L = [{ t: timeStr(t) + (S.tz ? ' ' + tzName(t) : ''), big: true }, { t: dateStr(t) }];
+    if (S.op) L.push({ t: 'Operator: ' + S.op });
+    S.note.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3).forEach(n => L.push({ t: n }));
+    if (gps && gps.msg) L.push({ t: 'GPS: ' + gps.msg });
+    else if (gps) L.push({ t: gps.lat.toFixed(6) + ', ' + gps.lon.toFixed(6) + (gps.acc ? '  ±' + Math.round(gps.acc) + ' m' : '') });
+    return L;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  }
+
+  function pin(c, x, y, r) { // ujung pin tepat di titik lokasi (x, y)
+    c.save();
+    c.fillStyle = '#f0381a'; c.strokeStyle = '#ffffff'; c.lineWidth = r * .28;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.bezierCurveTo(x - r * .5, y - r * 1.1, x - r, y - r * 1.5, x - r, y - r * 2.1);
+    c.arc(x, y - r * 2.1, r, Math.PI, 0);
+    c.bezierCurveTo(x + r, y - r * 1.5, x + r * .5, y - r * 1.1, x, y);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y - r * 2.1, r * .4, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  function drawMap(c, map, x, y, s) {
+    const r = s * .08;
+    c.save();
+    roundRect(c, x, y, s, s, r); c.clip();
+    if (map === 'ph') { // contoh peta saat GPS belum terkunci
+      c.fillStyle = '#dfe3e6'; c.fillRect(x, y, s, s);
+      c.strokeStyle = '#c3cad1'; c.lineWidth = s * .035; c.beginPath();
+      for (let i = 1; i < 4; i++) {
+        c.moveTo(x + s * i / 4, y); c.lineTo(x + s * i / 4 - s * .15, y + s);
+        c.moveTo(x, y + s * i / 4); c.lineTo(x + s, y + s * i / 4 + s * .1);
+      }
+      c.stroke();
+    } else {
+      c.drawImage(map, x, y, s, s);
+      const f = s * .065, t = '© OpenStreetMap';
+      c.font = '600 ' + f + 'px ' + FONT;
+      const tw = c.measureText(t).width;
+      c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(x + s - tw - f * .8, y + s - f * 1.5, tw + f * .8, f * 1.5);
+      c.fillStyle = '#333333'; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+      c.fillText(t, x + s - f * .4, y + s - f * .4);
+    }
+    c.restore();
+    c.save(); c.lineWidth = Math.max(2, s * .025); c.strokeStyle = '#ffffff'; roundRect(c, x, y, s, s, r); c.stroke(); c.restore();
+    pin(c, x + s / 2, y + s / 2, s * .085);
+  }
+
+  function drawLogos(c, w, h) {
+    const u = Math.min(w, h), m = u * .035;
+    for (const lg of logos) {
+      const im = lg.im;
+      if (!im || !im.naturalWidth) continue;
+      const k = u * lg.size / 100 / Math.max(im.naturalWidth, im.naturalHeight);
+      const lw = im.naturalWidth * k, lh = im.naturalHeight * k;
+      const row = lg.pos[0], col = lg.pos[1];
+      const x = col === 'l' ? m : col === 'r' ? w - m - lw : (w - lw) / 2;
+      const y = row === 't' ? m : row === 'b' ? h - m - lh : (h - lh) / 2;
+      c.drawImage(im, x, y, lw, lh);
+    }
+  }
+
+  function drawStamp(c, w, h, lines, map) {
+    const st = STY[S.style] || STY.shadow;
+    const fam = st.mono ? MONO : FONT;
+    const u = Math.min(w, h), m = u * .035;
+    let base = u * ({ s: .045, m: .06, l: .08 }[S.size] || .06);
+    const L = lines.map(l => ({ ...l }));
+    const layout = () => {
+      let bw = 0, bh = 0;
+      for (const l of L) {
+        l.px = l.big ? base : base * .52;
+        l.font = (l.big ? 800 : 600) + ' ' + l.px + 'px ' + fam;
+        c.font = l.font;
+        bw = Math.max(bw, c.measureText(l.t).width);
+        bh += l.px * 1.22;
+      }
+      const ms = map ? Math.max(bh, base * 2.4) : 0, gap = map ? base * .4 : 0, p = st.box ? base * .35 : 0;
+      return { bw, bh, ms, gap, p, gw: ms + gap + bw + 2 * p, gh: Math.max(bh, ms) + 2 * p };
+    };
+    c.save();
+    let g = layout();
+    if (g.gw > w - 2 * m) { base *= (w - 2 * m) / g.gw; g = layout(); }
+    const right = S.pos[1] === 'r', center = S.pos === 'bc', top = S.pos[0] === 't';
+    const gx = center ? (w - g.gw) / 2 : right ? w - m - g.gw : m;
+    const gy = top ? m : h - m - g.gh;
+    if (st.box) { c.fillStyle = st.box; roundRect(c, gx, gy, g.gw, g.gh, base * .25); c.fill(); }
+    const ih = g.gh - 2 * g.p;
+    if (map) drawMap(c, map, gx + g.p, gy + g.p + (ih - g.ms) / 2, g.ms);
+    const tx = gx + g.p + g.ms + g.gap;
+    const align = center && !map ? 'center' : right ? 'right' : 'left';
+    const x = align === 'center' ? tx + g.bw / 2 : align === 'right' ? tx + g.bw : tx;
+    let y = gy + g.p + (ih - g.bh) / 2;
+    c.textAlign = align;
+    c.textBaseline = 'alphabetic';
+    c.fillStyle = st.c;
+    if (st.sh) {
+      c.shadowColor = st.sh;
+      c.shadowBlur = base * (st.glow ? .3 : .14);
+      c.shadowOffsetX = c.shadowOffsetY = st.glow ? 0 : base * .035;
+    }
+    for (const l of L) {
+      c.font = l.font;
+      c.fillText(l.t, x, y + l.px * .95);
+      y += l.px * 1.22;
+    }
+    c.restore();
+  }
+
+  /* ---------- contoh (jendela bidik) ---------- */
+  const live = $('live'), lctx = live.getContext('2d');
+  const scene = document.createElement('canvas');
+  function drawScene() {
+    const W = 1200, H = 1600;
+    scene.width = W; scene.height = H;
+    const c = scene.getContext('2d');
+    const sky = c.createLinearGradient(0, 0, 0, H * .75);
+    sky.addColorStop(0, '#4f8fcf'); sky.addColorStop(1, '#d6ebfa');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff6dc'; c.beginPath(); c.arc(W * .78, H * .16, 64, 0, Math.PI * 2); c.fill();
+    const hill = (col, y, amp, seed) => {
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, H); c.lineTo(0, y);
+      for (let x = 0; x < W; x += 200) c.quadraticCurveTo(x + 100, y - amp - amp * Math.sin(x * .004 + seed), x + 200, y);
+      c.lineTo(W, H); c.closePath(); c.fill();
+    };
+    hill('#b4cfe3', H * .5, 46, 1);
+    hill('#86a9c4', H * .57, 30, 3);
+    const by = H * .78;
+    [[30, 160, 430], [210, 120, 320], [345, 190, 580], [560, 140, 390], [715, 170, 510], [900, 130, 350], [1045, 150, 620]]
+      .forEach(([x, bw, bh], i) => {
+        c.fillStyle = '#2e4257'; c.fillRect(x, by - bh, bw, bh);
+        c.fillStyle = '#44627f'; c.fillRect(x + bw * .8, by - bh, bw * .2, bh);
+        for (let r = 0, yy = by - bh + 28; yy < by - 50; r++, yy += 46)
+          for (let k = 0, xx = x + 20; xx < x + bw * .8 - 24; k++, xx += 38) {
+            c.fillStyle = (r * 7 + k * 3 + i) % 5 < 2 ? '#f3d48a' : '#22344a';
+            c.fillRect(xx, yy, 18, 24);
+          }
+      });
+    c.fillStyle = '#8c949c'; c.fillRect(0, by, W, 26);
+    c.fillStyle = '#26292d'; c.fillRect(0, by + 26, W, H - by);
+    c.fillStyle = '#e8e8e8';
+    for (let x = 40; x < W; x += 200) c.fillRect(x, by + 26 + (H - by) * .42, 100, 10);
+  }
+
+  let cur = null, blob = null, shotUrl = '', seq = 0;
+  let liveMap = null, liveKey = '';
+
+  function drawLive() {
+    if (cur) return;
+    if (live.width !== scene.width) { live.width = scene.width; live.height = scene.height; }
+    lctx.drawImage(scene, 0, 0);
+    drawLogos(lctx, live.width, live.height);
+    drawStamp(lctx, live.width, live.height, stampLines(new Date(), sampleGps()), S.map ? (liveMap || 'ph') : null);
+  }
+  function updLiveMap() {
+    if (!S.map || !fix) return;
+    const lat = +fix.lat.toFixed(4), lon = +fix.lon.toFixed(4), key = lat + ',' + lon;
+    if (key === liveKey) return;
+    liveKey = key;
+    getMap(lat, lon).then(cv => { if (liveKey === key) { liveMap = cv; drawLive(); } });
+  }
+
+  /* ---------- jam ---------- */
+  function tick() {
+    const d = new Date();
+    $('clk').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    $('day').textContent = fmtLong.format(d) + ' · ' + tzName(d);
+    drawLive();
+  }
+  function loop() { tick(); setTimeout(loop, 1005 - Date.now() % 1000); }
+
+  /* ---------- GPS ---------- */
+  let fix = null, gpsMsg = 'mencari…', watchId = null;
+  const blockedMsg = inClaude ? 'tidak tersedia di tampilan Claude' : 'izin lokasi ditolak';
+  const setFix = p => { fix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; gpsMsg = ''; };
+  function gpsStart() {
+    if (!S.gps || watchId !== null) return;
+    if (!('geolocation' in navigator)) { gpsMsg = 'tidak didukung HP ini'; return gpsUi(); }
+    gpsMsg = 'mencari…'; gpsUi();
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        p => { setFix(p); gpsUi(); updLiveMap(); drawLive(); },
+        e => { gpsMsg = e.code === 1 ? blockedMsg : 'belum dapat sinyal'; gpsUi(); drawLive(); },
+        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+    } catch (e) { gpsMsg = blockedMsg; gpsUi(); }
+  }
+  function gpsStop() {
+    if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} }
+    watchId = null;
+  }
+  function freshFix() {
+    return new Promise(res => {
+      if (fix && Date.now() - fix.at < 120000) return res(fix);
+      if (!('geolocation' in navigator)) return res(null);
+      const old = () => res(fix && Date.now() - fix.at < 600000 ? fix : null);
+      try {
+        navigator.geolocation.getCurrentPosition(p => { setFix(p); res(fix); }, old, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      } catch (e) { old(); }
+    });
+  }
+  const sampleGps = () => !S.gps ? null : fix || { msg: gpsMsg || 'mencari…' };
+  function gpsUi() {
+    $('gpsStat').textContent = !S.gps ? 'Mati'
+      : fix ? 'Terkunci, akurasi ±' + Math.round(fix.acc) + ' m. Foto dari galeri memakai lokasi yang tersimpan di foto.'
+      : 'Status: ' + gpsMsg;
+  }
+
+  /* ---------- EXIF (waktu & GPS asli foto) ---------- */
+  async function readExif(file) {
+    const out = {};
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    let o = 2;
+    while (o + 10 <= v.byteLength) {
+      const mk = v.getUint16(o), len = v.getUint16(o + 2);
+      if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) { parseTiff(v, o + 10, out); break; }
+      if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+      o += 2 + len;
+    }
+    return out;
+  }
+  function parseTiff(v, t, out) {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+    const ifd = p => {
+      const tags = {}, n = u16(p);
+      for (let i = 0; i < n; i++) { const e = p + 2 + i * 12; tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), at: e + 8 }; }
+      return tags;
+    };
+    const ascii = e => {
+      const at = e.count > 4 ? t + u32(e.at) : e.at;
+      let s = '';
+      for (let i = 0; i < e.count; i++) { const ch = v.getUint8(at + i); if (!ch) break; s += String.fromCharCode(ch); }
+      return s;
+    };
+    const rat = (e, i) => { const at = t + u32(e.at) + i * 8; return u32(at) / (u32(at + 4) || 1); };
+    const ifd0 = ifd(t + u32(t + 4));
+    let dt = ifd0[0x0132] ? ascii(ifd0[0x0132]) : '', off = '';
+    if (ifd0[0x8769]) {
+      const ex = ifd(t + u32(ifd0[0x8769].at));
+      if (ex[0x9003]) dt = ascii(ex[0x9003]);
+      if (ex[0x9011]) off = ascii(ex[0x9011]);
+    }
+    const m = dt.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (m && +m[1] > 1990) {
+      const [y, mo, d, h, mi, s] = m.slice(1).map(Number);
+      const z = off.match(/([+-])(\d\d):(\d\d)/);
+      out.date = z ? new Date(Date.UTC(y, mo - 1, d, h, mi, s) - (z[1] === '-' ? -1 : 1) * (+z[2] * 60 + +z[3]) * 60000)
+                   : new Date(y, mo - 1, d, h, mi, s);
+    }
+    if (ifd0[0x8825]) {
+      const g = ifd(t + u32(ifd0[0x8825].at));
+      if (g[2] && g[4]) {
+        const dms = e => rat(e, 0) + rat(e, 1) / 60 + rat(e, 2) / 3600;
+        let lat = dms(g[2]), lon = dms(g[4]);
+        if (g[1] && ascii(g[1]) === 'S') lat = -lat;
+        if (g[3] && ascii(g[3]) === 'W') lon = -lon;
+        if (isFinite(lat) && isFinite(lon) && (lat || lon)) out.gps = { lat, lon };
+      }
+    }
+  }
+
+  /* ---------- foto ---------- */
+  const shot = $('shot'), work = document.createElement('canvas');
+  const MAXPX = 16e6; // batas aman kanvas di iPhone
+
+  function loadImage(file) {
+    return new Promise((res, rej) => {
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => res({ im, u });
+      im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('decode')); };
+      im.src = u;
+    });
+  }
+  const decode = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+
+  async function renderShot() {
+    const my = ++seq, sh = cur;
+    if (!sh) return;
+    const mp = S.map && sh.gps ? await getMap(sh.gps.lat, sh.gps.lon) : null;
+    if (my !== seq || cur !== sh) return;
+    sh.mapOk = !!mp;
+    let w = sh.im.naturalWidth, h = sh.im.naturalHeight;
+    const k = Math.min(1, Math.sqrt(MAXPX / (w * h)));
+    w = Math.round(w * k); h = Math.round(h * k);
+    work.width = w; work.height = h;
+    const c = work.getContext('2d');
+    c.drawImage(sh.im, 0, 0, w, h);
+    drawLogos(c, w, h);
+    drawStamp(c, w, h, stampLines(sh.t, sh.gps), mp);
+    return new Promise(res => work.toBlob(b => {
+      if (my === seq && b) {
+        blob = b;
+        if (shotUrl) URL.revokeObjectURL(shotUrl);
+        shotUrl = URL.createObjectURL(b);
+        shot.src = shotUrl;
+      } else if (!b) toast('Gagal membuat foto, coba lagi.');
+      res();
+    }, 'image/jpeg', .92));
+  }
+
+  function busy(msg) { $('busy').hidden = !msg; if (msg) $('busyTxt').textContent = msg; }
+  let tt;
+  function toast(msg) { const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 2800); }
+
+  const SRC = { exif: 'Waktu dari data foto (EXIF)', file: 'Waktu dari tanggal file foto', now: 'Waktu saat foto dibuka' };
+  function setInfo() {
+    if (!cur) return;
+    let info = SRC[cur.src];
+    if (S.gps) info += cur.gps ? ' · GPS ' + (cur.gsrc === 'exif' ? 'dari foto' : '±' + Math.round(cur.gps.acc) + ' m')
+      : cur.gsrc === 'noexif' ? ' · foto tidak menyimpan lokasi' : ' · lokasi belum didapat';
+    if (S.map && cur.gps && !cur.mapOk) info += ' · peta gagal dimuat (perlu internet)';
+    $('hint').textContent = info + (inClaude && !dl ? '. Tekan lama foto untuk menyimpan.' : '.');
+  }
+  function showShot() {
+    live.hidden = true; $('tag').hidden = true;
+    shot.hidden = false; $('discard').hidden = false;
+    $('share').hidden = !canShareFiles;
+    setInfo(); updSave();
+  }
+  function drop() {
+    if (cur) URL.revokeObjectURL(cur.u);
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    cur = null; blob = null; shotUrl = ''; seq++;
+    work.width = work.height = 0;
+  }
+  function discard() {
+    drop();
+    shot.hidden = true; shot.removeAttribute('src'); $('discard').hidden = true;
+    live.hidden = false; $('tag').hidden = false; $('share').hidden = true;
+    $('hint').textContent = 'Tekan tombol merah untuk membuka kamera HP.';
+    updSave(); drawLive();
+  }
+  const updSave = () => { $('save').disabled = !blob || (inClaude && !dl); };
+
+  async function take(inp, fromCam) {
+    const f = inp.files && inp.files[0];
+    inp.value = '';
+    if (!f) return;
+    busy('Memproses foto…');
+    try {
+      let ex = {};
+      try { ex = await readExif(f); } catch (e) {}
+      let t, src;
+      if (ex.date && !isNaN(ex.date)) { t = ex.date; src = 'exif'; }
+      else if (f.lastModified) { t = new Date(f.lastModified); src = 'file'; }
+      else { t = new Date(); src = 'now'; }
+      let gps = null, gsrc = '';
+      if (S.gps) {
+        if (fromCam) { busy('Mengambil lokasi…'); gps = await freshFix(); gsrc = gps ? 'device' : 'none'; }
+        else { gps = ex.gps || null; gsrc = gps ? 'exif' : 'noexif'; }
+      }
+      if (S.map && gps) { busy('Memuat peta…'); await getMap(gps.lat, gps.lon); }
+      busy('Memproses foto…');
+      const { im, u } = await loadImage(f);
+      drop();
+      cur = { im, u, t, gps, src, gsrc };
+      await renderShot();
+      showShot();
+    } catch (e) {
+      toast('Foto tidak bisa dibuka. Coba lagi.');
+    }
+    busy('');
+  }
+
+  async function doSave() {
+    if (!blob) return;
+    const name = fname(cur.t);
+    if (inClaude) {
+      if (!dl) return toast('Tekan lama foto, lalu pilih Simpan gambar.');
+      try {
+        const r = await dl.save({ filename: name, data: blob });
+        if (r && r.status === 'saved') toast('Foto disimpan');
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'declined') return;
+        toast(code === 'rate_limited' ? 'Tunggu sebentar, lalu coba lagi.' : 'Tidak bisa menyimpan di sini. Tekan lama foto, lalu Simpan gambar.');
+      }
+      return;
+    }
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (isIOS && canShareFiles) {
+      try { await navigator.share({ files: [file] }); } catch (e) {}
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = shotUrl; a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    toast('Foto tersimpan di folder Download');
+  }
+  async function doShare() {
+    if (!blob) return;
+    try { await navigator.share({ files: [new File([blob], fname(cur.t), { type: 'image/jpeg' })] }); } catch (e) {}
+  }
+
+  /* ---------- pengaturan ---------- */
+  let rt;
+  const rerender = () => { clearTimeout(rt); rt = setTimeout(() => { renderShot().then(setInfo); }, 250); };
+  function changed() { saveS(); gpsUi(); drawLive(); if (cur) rerender(); }
+  ['pos', 'size', 'style'].forEach(k => {
+    document.querySelectorAll('input[name=' + k + ']').forEach(r => {
+      r.checked = r.value === S[k];
+      r.addEventListener('change', () => { if (r.checked) { S[k] = r.value; changed(); } });
+    });
+  });
+  ['h24', 'sec', 'tz', 'gps', 'map'].forEach(k => {
+    const el = $(k);
+    el.checked = !!S[k];
+    el.addEventListener('change', () => {
+      S[k] = el.checked;
+      if (k === 'gps' && !S.gps) { S.map = false; $('map').checked = false; }
+      if (k === 'map' && S.map && !S.gps) { S.gps = true; $('gps').checked = true; }
+      if (S.gps) gpsStart(); else gpsStop();
+      updLiveMap();
+      changed();
+    });
+  });
+
+  /* ---------- operator ---------- */
+  function chip(text, cls, pressed, fn, label) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = text;
+    if (pressed !== null) b.setAttribute('aria-pressed', String(pressed));
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function renderOps() {
+    const row = $('opRow');
+    row.replaceChildren();
+    if (!S.ops.length) row.append(chip('+ Tambah nama operator', 'chip add', null, () => openSheet($('opName'))));
+    else {
+      const lb = document.createElement('span');
+      lb.className = 'lbl'; lb.textContent = 'Operator';
+      row.append(lb);
+      S.ops.forEach(n => row.append(chip(n, 'chip', S.op === n, () => setOp(n))));
+      row.append(chip('+', 'chip add', null, () => openSheet($('opName')), 'Tambah operator'));
+      const on = row.querySelector('[aria-pressed=true]');
+      if (on) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+    }
+    const list = $('opList');
+    list.replaceChildren();
+    S.ops.forEach(n => {
+      const w = document.createElement('span');
+      w.className = 'opc' + (S.op === n ? ' on' : '');
+      w.append(chip(n, 'opn', S.op === n, () => setOp(n)), chip('×', 'opx', null, () => delOp(n), 'Hapus ' + n));
+      list.append(w);
+    });
+    $('opEmpty').hidden = S.ops.length > 0;
+  }
+  function setOp(n) { S.op = S.op === n ? '' : n; renderOps(); changed(); }
+  function delOp(n) { S.ops = S.ops.filter(x => x !== n); if (S.op === n) S.op = ''; renderOps(); changed(); }
+  $('opForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('opName').value.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!v) return $('opName').focus();
+    const found = S.ops.find(n => n.toLowerCase() === v.toLowerCase());
+    if (!found) S.ops.push(v);
+    S.op = found || v;
+    $('opName').value = '';
+    renderOps(); changed();
+    toast('Operator aktif: ' + S.op);
+  });
+
+  /* ---------- format tanggal ---------- */
+  function renderDfs() {
+    const d = new Date(), list = $('dfList');
+    list.replaceChildren();
+    S.dfs.forEach(p => {
+      const w = document.createElement('span');
+      w.className = 'opc' + (S.df === p ? ' on' : '');
+      const b = chip(fmtDate(d, p), 'opn', S.df === p, () => { S.df = p; renderDfs(); changed(); });
+      b.title = p;
+      w.append(b, chip('×', 'opx', null, () => delDf(p), 'Hapus format ' + p));
+      list.append(w);
+    });
+    dfPreview();
+  }
+  function delDf(p) {
+    if (S.dfs.length < 2) return toast('Sisakan minimal satu format tanggal.');
+    S.dfs = S.dfs.filter(x => x !== p);
+    if (S.df === p) S.df = S.dfs[0];
+    renderDfs(); changed();
+  }
+  function dfPreview() {
+    const v = $('dfIn').value.trim();
+    $('dfPrev').textContent = v ? 'Hasil: ' + fmtDate(new Date(), v) : 'Ketik format atau ketuk kode di bawah.';
+  }
+  $('dfIn').addEventListener('input', dfPreview);
+  $('dfForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('dfIn').value.trim().slice(0, 40);
+    if (!v) return $('dfIn').focus();
+    if (!hasTok(v)) return toast('Format perlu minimal satu kode, misalnya dd, mmmm, atau yyyy.');
+    if (!S.dfs.includes(v)) S.dfs.push(v);
+    S.df = v;
+    $('dfIn').value = '';
+    renderDfs(); changed();
+    toast('Format dipakai: ' + fmtDate(new Date(), v));
+  });
+  // ketuk kode: sisipkan di posisi kursor (atau di akhir), tanpa menutup keyboard
+  $('dfToks').addEventListener('pointerdown', e => { if (e.target.closest('button') && document.activeElement === $('dfIn')) e.preventDefault(); });
+  $('dfToks').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const el = $('dfIn'), t = b.dataset.t, focused = document.activeElement === el;
+    const s = focused ? el.selectionStart : el.value.length, en = focused ? el.selectionEnd : s;
+    el.value = (el.value.slice(0, s) + t + el.value.slice(en)).slice(0, 40);
+    if (focused) el.setSelectionRange(s + t.length, s + t.length);
+    dfPreview();
+  });
+
+  /* ---------- catatan ---------- */
+  function renderNotes() {
+    const list = $('noteList');
+    list.replaceChildren();
+    S.notes.forEach(n => {
+      const w = document.createElement('span');
+      w.className = 'opc' + (S.note === n ? ' on' : '');
+      const b = chip(n.replace(/\n/g, ' · '), 'opn', S.note === n, () => { S.note = S.note === n ? '' : n; renderNotes(); changed(); });
+      b.title = n;
+      w.append(b, chip('×', 'opx', null, () => delNote(n), 'Hapus catatan ' + n.replace(/\n/g, ' ')));
+      list.append(w);
+    });
+    $('noteEmpty').hidden = S.notes.length > 0;
+  }
+  function delNote(n) { S.notes = S.notes.filter(x => x !== n); if (S.note === n) S.note = ''; renderNotes(); changed(); }
+  $('noteForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = normNote($('noteIn').value);
+    if (!v) return $('noteIn').focus();
+    if (!S.notes.includes(v)) S.notes.push(v);
+    S.note = v;
+    $('noteIn').value = '';
+    renderNotes(); changed();
+    toast('Catatan dipakai');
+  });
+
+  /* ---------- logo ---------- */
+  let logoSlot = 0;
+  function saveLogos() {
+    try { localStorage.setItem(LKEY, JSON.stringify(logos.map(({ src, pos, size }) => ({ src, pos, size })))); }
+    catch (e) { toast('Memori penuh: logo dipakai sementara, tidak tersimpan.'); }
+  }
+  function renderLogoUi() {
+    $('logoUi').innerHTML = logos.map((lg, i) => `
+      <div class="logo">
+        <div class="lhead">
+          <img class="lthumb" id="lthumb-${i}" alt="Logo ${i + 1}"><b>Logo ${i + 1}</b>
+          <button type="button" class="pill" data-add="${i}">Ganti</button>
+          <button type="button" class="pill" data-del="${i}">Hapus</button>
+        </div>
+        <div class="lrow">
+          <div class="pos9" role="group" aria-label="Posisi logo ${i + 1}">${POS9.map(([v, t]) =>
+            `<button type="button" data-lp="${i}" data-v="${v}" aria-label="Logo ${i + 1} di ${t}" aria-pressed="${lg.pos === v}"></button>`).join('')}</div>
+          <label class="lsize" for="lsize-${i}">Ukuran logo ${i + 1}
+            <input type="range" id="lsize-${i}" data-ls="${i}" min="6" max="45" step="1" value="${lg.size}"></label>
+        </div>
+      </div>`).join('') +
+      (logos.length < 2 ? `<button type="button" class="pill big" data-add="${logos.length}">+ Tambah logo ${logos.length + 1}</button>` : '');
+    logos.forEach((lg, i) => { $('lthumb-' + i).src = lg.src; });
+  }
+  $('logoUi').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.add !== undefined) { logoSlot = +b.dataset.add; $('logoFile').click(); }
+    else if (b.dataset.del !== undefined) { logos.splice(+b.dataset.del, 1); saveLogos(); renderLogoUi(); changed(); }
+    else if (b.dataset.lp !== undefined) {
+      logos[+b.dataset.lp].pos = b.dataset.v;
+      b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      saveLogos(); changed();
+    }
+  });
+  $('logoUi').addEventListener('input', e => {
+    const i = e.target.dataset.ls;
+    if (i === undefined) return;
+    logos[+i].size = +e.target.value;
+    drawLive(); if (cur) rerender();
+  });
+  $('logoUi').addEventListener('change', e => { if (e.target.dataset.ls !== undefined) saveLogos(); });
+  $('logoFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const { im, u } = await loadImage(f);
+      const k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight, 1));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.naturalWidth * k));
+      cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(u);
+      const src = cv.toDataURL('image/png');
+      const lg = logos[logoSlot] || { pos: logoSlot ? 'tl' : 'tr', size: 20 };
+      lg.src = src;
+      lg.im = await decode(src);
+      logos[logoSlot] = lg;
+      saveLogos(); renderLogoUi(); changed();
+    } catch (err) { toast('Logo tidak bisa dibuka.'); }
+  });
+
+  /* ---------- lembar pengaturan ---------- */
+  const sheet = $('sheet');
+  function openSheet(focusEl) { renderDfs(); sheet.hidden = false; (focusEl || $('closeSet')).focus(); }
+  const closeSheet = () => { sheet.hidden = true; $('openSet').focus(); };
+  $('openSet').addEventListener('click', () => openSheet());
+  $('closeSet').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+
+  /* ---------- tombol ---------- */
+  $('camBtn').addEventListener('click', () => { if (S.gps) gpsStart(); $('cam').click(); });
+  $('galBtn').addEventListener('click', () => $('gal').click());
+  $('cam').addEventListener('change', e => take(e.target, true));
+  $('gal').addEventListener('change', e => take(e.target, false));
+  $('save').addEventListener('click', doSave);
+  $('share').addEventListener('click', doShare);
+  $('discard').addEventListener('click', discard);
+
+  /* ---------- instal (PWA) ---------- */
+  if (!inClaude && !standalone) {
+    $('instF').hidden = false;
+    $('instTxt').textContent = isIOS
+      ? 'Buka di Safari, ketuk tombol Bagikan, lalu pilih Tambah ke Layar Utama. Setelah terpasang, nama operator dan logo tersimpan permanen.'
+      : 'Di Chrome: ketuk menu ⋮, lalu pilih Instal aplikasi atau Tambahkan ke layar utama.';
+  }
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('inst').hidden = false; });
+  $('inst').addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { await deferred.userChoice; } catch (e) {}
+    deferred = null; $('inst').hidden = true;
+  });
+  if (!inClaude && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  /* ---------- mulai ---------- */
+  if (inClaude) {
+    $('mapStat').textContent = 'Peta dan GPS tidak tersedia di tampilan Claude; pakai versi yang dipasang sendiri.';
+    window.claude.use('downloads').then(ns => { dl = ns; updSave(); if (cur) setInfo(); }).catch(() => {});
+  }
+  drawScene();
+  renderDfs();
+  renderOps();
+  renderNotes();
+  renderLogoUi();
+  gpsUi();
+  if (S.gps) gpsStart();
+  loop();
+  logos.forEach(lg => decode(lg.src).then(im => { lg.im = im; drawLive(); if (cur) rerender(); }).catch(() => {}));
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load('800 40px "Schibsted Grotesk"'), document.fonts.load('600 40px "Schibsted Grotesk"')])
+      .then(() => { drawLive(); if (cur) rerender(); }).catch(() => {});
+  }
+}
+</script>
+</body>
+</html>
